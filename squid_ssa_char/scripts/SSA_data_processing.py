@@ -177,7 +177,7 @@ def main():
              M_ratio_table = None
 
         tdata = [ic_min_table, ic_max_table, mod_depth_table, M_fb_table, M_in_table, M_ratio_table]
-        column_labels = ['Icmin [$\mu$A]', 'Icmax [$\mu$A]', 'Mod Depth [mV]', 'Mfb [pH]', 'Min [pH]', 'Min/Mfb']
+        column_labels = [r'Icmin [$\mu$A]', r'Icmax [$\mu$A]', 'Mod Depth [mV]', 'Mfb [pH]', 'Min [pH]', 'Min/Mfb']
         print('\n' + i.chip_id)
         print(column_labels)
         print(tdata) 
@@ -221,7 +221,7 @@ def main():
             # plot 1: mod depth [mV] vs SA bias current [uA]
             ax1.plot((i.dac_sweep_array * i.sab_dac_factor), (i.phase0_0_vmod_sab * i.factor_adc_mV))
             ax1.set_title('Voltage Modulation Depth vs SA Bias', fontsize=16)
-            ax1.set_xlabel('I$_{SAFB}$ [$\mu$A]', fontsize=14)
+            ax1.set_xlabel(r'I$_{SAFB}$ [$\mu$A]', fontsize=14)
             ax1.set_ylabel('SA Modulation Depth [mV]', fontsize=14)
             ax1.axvline(x = i.dac_ic_min * i.sab_dac_factor, ymin=0, ymax=1, color='b', lw=0.5)
             ax1.axvline(x = i.dac_ic_max * i.sab_dac_factor, ymin=0, ymax=1, color='b', lw=0.5)
@@ -238,7 +238,7 @@ def main():
             ax2.plot((i.dac_sweep_array * i.sab_dac_factor), (i.phase0_0_vmod_max * i.factor_adc_mV), label = '$V_{max}$')
             ax2.set_title('Device Voltage vs Bias Current', fontsize=16)
             ax2.set_ylabel('SSA Voltage [mV]', fontsize=14)
-            ax2.set_xlabel('I$_{SAFB}$ [$\mu$A]', fontsize=14)
+            ax2.set_xlabel(r'I$_{SAFB}$ [$\mu$A]', fontsize=14)
             ax2.legend()
             ax2.text(np.max(i.dac_sweep_array*i.sab_dac_factor)*.95, np.max(i.phase0_0_vmod_min*i.factor_adc_mV)*.65, '$V_{min}$', ha='center', va='center', color='black', backgroundcolor='w',fontsize=10)
             ax2.text(np.max(i.dac_sweep_array*i.sab_dac_factor)*.7, np.max(i.phase0_0_vmod_max*i.factor_adc_mV)*.85, '$V_{max}$', ha='center', va='center', color='black', backgroundcolor='w',fontsize=10)
@@ -256,7 +256,7 @@ def main():
             ax3.plot((i.phase1_0_triangle * Min_scale_factor), (i.phase1_0_icmax_vphi * i.factor_adc_mV))
             ax3.set_title('Device Voltage vs Input Current at at I$_{cmax}$', fontsize=16)
             ax3.set_ylabel('Device Voltage [mV]', fontsize=14)
-            ax3.set_xlabel('SAIN Current [$\mu$A]', fontsize=14)
+            ax3.set_xlabel(r'SAIN Current [$\mu$A]', fontsize=14)
             sain_xlim = int(np.max(i.phase1_0_triangle * Min_scale_factor)) + 1
             ax3.set_xlim(0, sain_xlim)
             ax3.set_ylim((np.min(i.phase1_0_icmax_vphi*i.factor_adc_mV))-1, np.max(i.phase1_0_icmax_vphi*i.factor_adc_mV)+1)
@@ -279,8 +279,8 @@ def main():
             # derivative of Vssa vs Isain 
             ax4.plot((i.phase1_0_triangle[5:int(0.5*len(i.phase1_0_triangle)-5)])*Min_scale_factor, dVdI_in_smooth[5:-5])
             ax4.set_title('SA Input Gain vs SA Input Current at I$_{cmax}$', fontsize=16)
-            ax4.set_ylabel('dV$_{dev}$/dI$_{SAIN}$ [$\mu$V/$\mu$A]', fontsize=14)
-            ax4.set_xlabel('SAIN Current [$\mu$A]', fontsize=14)
+            ax4.set_ylabel(r'dV$_{dev}$/dI$_{SAIN}$ [$\mu$V/$\mu$A]', fontsize=14)
+            ax4.set_xlabel(r'SAIN Current [$\mu$A]', fontsize=14)
             ax4.set_xlim(0, sain_xlim)
             ax4.axhline(y=np.max(dVdI_in_smooth[5:-5]), xmin=0, xmax=1, lw=0.5)
             ax4.axhline(y=np.min(dVdI_in_smooth[5:-5]), xmin=0, xmax=1, lw=0.5)
@@ -301,7 +301,7 @@ def main():
             ax5.plot((i.phase0_1_triangle * Mfb_scale_factor), (i.phase0_1_icmax_vphi * i.factor_adc_mV))
             ax5.set_title('Device Voltage vs Feedback Current at I$_{cmax}$', fontsize=16)
             ax5.set_ylabel('Device Voltage [mV]', fontsize=14)
-            ax5.set_xlabel('SAFB Current [$\mu$A]', fontsize=14)
+            ax5.set_xlabel(r'SAFB Current [$\mu$A]', fontsize=14)
             safb_xlim = int(np.max(i.phase0_1_triangle * Mfb_scale_factor)) + 1
             ax5.set_xlim(0, safb_xlim)
             ax5.set_ylim((np.min(i.phase0_1_icmax_vphi*i.factor_adc_mV))-1, np.max(i.phase0_1_icmax_vphi*i.factor_adc_mV)+1)
@@ -324,8 +324,8 @@ def main():
             #derivative of Vssa vs Isafb plot
             ax6.plot((i.phase0_1_triangle[5:int(0.5*len(i.phase0_1_triangle))-5])*Mfb_scale_factor, dVdI_fb_smooth[5:-5])
             ax6.set_title('Feedback Gain vs Feedback Current at I$_{cmax}$', fontsize=16)
-            ax6.set_ylabel('dV$_{dev}$/dI$_{SAFB}$ [$\mu$V/$\mu$A]', fontsize=14)
-            ax6.set_xlabel('SAFB Current [$\mu$A]', fontsize=14)
+            ax6.set_ylabel(r'dV$_{dev}$/dI$_{SAFB}$ [$\mu$V/$\mu$A]', fontsize=14)
+            ax6.set_xlabel(r'SAFB Current [$\mu$A]', fontsize=14)
             ax6.set_xlim(0, safb_xlim)
             ax6.axhline(y=np.max(dVdI_fb_smooth[5:-5]), xmin=0, xmax=1, lw=0.5)
             ax6.axhline(y=np.min(dVdI_fb_smooth[5:-5]), xmin=0, xmax=1, lw=0.5)
@@ -348,8 +348,8 @@ def main():
             ax7.plot(i.dac_sweep_array[5:-7]*i.sab_dac_factor, dVmodmax_dIsafb_smooth[5:-7], label = 'dV$_{max}$/dI$_{SAB}$')
             ax7.plot(i.dac_sweep_array[5:-7]*i.sab_dac_factor, dVmodmin_dIsafb_smooth[5:-7], label = 'dV$_{min}$/dI$_{SAB}$')            
             ax7.set_title('Dynamic Resistance vs Bias Current', fontsize=16)
-            ax7.set_ylabel('dV$_{SSA}$/dI$_{SAB}$ [$\mu$V/$\mu$A]', fontsize=14)
-            ax7.set_xlabel('I$_{SAFB}$ [$\mu$A]', fontsize=14)
+            ax7.set_ylabel(r'dV$_{SSA}$/dI$_{SAB}$ [$\mu$V/$\mu$A]', fontsize=14)
+            ax7.set_xlabel(r'I$_{SAFB}$ [$\mu$A]', fontsize=14)
             ax7.legend()
             asymptote_max = np.mean(dVmodmax_dIsafb[-20:-5])
             asymptote_min = np.mean(dVmodmin_dIsafb[-12:-5])
@@ -367,7 +367,7 @@ def main():
             ax8.plot(i.phase1_0_icmax_vphi[0:int(0.5*len(i.phase1_0_triangle))]*i.factor_adc_mV, dVdI_in_smooth)
             ax8.set_title('Device Transimpedance vs Device Voltage', fontsize=16)
             ax8.set_xlabel('V$_{SSA}$ input [mV]', fontsize=14)
-            ax8.set_ylabel('dV$_{SSA}$/dI$_{in}$ [$\mu$V/$\mu$A]', fontsize=14)
+            ax8.set_ylabel(r'dV$_{SSA}$/dI$_{in}$ [$\mu$V/$\mu$A]', fontsize=14)
 
             if args.pdf_report:
                 pdf.savefig()
@@ -381,14 +381,14 @@ def main():
             #rdyn is repeating twice, plot half to get cleaner data
             ax9.plot(i.phase0_1_triangle[0:int(0.5*len(rdyn))]*Mfb_scale_factor, rdyn_smooth[0:int(0.5*len(rdyn))])
             ax9.set_title('Dynamic Resistence vs Current', fontsize=16)
-            ax9.set_xlabel('I$_{SAFB}$ [$\mu$A]', fontsize=14)
-            ax9.set_ylabel('Resistance [$\Omega$]', fontsize=14)
+            ax9.set_xlabel(r'I$_{SAFB}$ [$\mu$A]', fontsize=14)
+            ax9.set_ylabel(r'Resistance [$\Omega$]', fontsize=14)
             # plot 10: Dynamic Resistance vs Voltage
             #circles over itself 4 times within the range, plot only 1/4 to get cleaner plot
             ax10.plot(i.phase0_1_icmax_vphi[0:int(0.25*len(rdyn))]*i.factor_adc_mV, rdyn_smooth[0:int(0.25*len(rdyn))])
             ax10.set_title('Dynamic Resistance vs Voltage', fontsize=16)
             ax10.set_xlabel('V$_{SSA}$ feedback [mV]', fontsize=14)
-            ax10.set_ylabel('Resistance [$\Omega$]', fontsize=14)
+            ax10.set_ylabel(r'Resistance [$\Omega$]', fontsize=14)
             #table of values for the chip - turn off axes and frame then make the table
             ax11.set_frame_on(False)
             ax11.set_xticks([])
