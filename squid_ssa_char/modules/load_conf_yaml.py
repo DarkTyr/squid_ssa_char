@@ -124,3 +124,43 @@ class Load_Conf_YAML:
                 return self.test_config
             except yaml.YAMLError as exc:
                 print(exc)
+
+
+def resolve_card_config(card_section, card_ref, section_name='tower'):
+    """Resolve a card entry by its config key (e.g. 'card0') or its 'name' field."""
+    if not isinstance(card_section, dict):
+        raise ValueError(
+            "Expected '{}' section in system_config to be a mapping".format(section_name)
+        )
+
+    if card_ref in card_section:
+        return card_section[card_ref]
+
+    matches = [
+        (key, cfg)
+        for key, cfg in card_section.items()
+        if isinstance(cfg, dict) and cfg.get('name') == card_ref
+    ]
+    if len(matches) == 1:
+        return matches[0][1]
+    if len(matches) > 1:
+        dup_keys = ', '.join(key for key, _ in matches)
+        raise ValueError(
+            "Card name '{}' in '{}' section is ambiguous (matched keys: {})".format(
+                card_ref, section_name, dup_keys
+            )
+        )
+
+    available_keys = ', '.join(sorted(card_section.keys()))
+    available_names = ', '.join(
+        sorted(
+            str(cfg['name'])
+            for cfg in card_section.values()
+            if isinstance(cfg, dict) and 'name' in cfg
+        )
+    )
+    raise KeyError(
+        "Card '{}' not found in '{}' section (keys: [{}], names: [{}])".format(
+            card_ref, section_name, available_keys, available_names
+        )
+    )

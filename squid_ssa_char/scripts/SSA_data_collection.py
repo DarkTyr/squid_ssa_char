@@ -41,12 +41,19 @@ class SSA:
         self.test_conf = self._conf_parser.read_test_config()
         self.verbosity = verbosity        
         self.number_rows = self.test_conf['test_globals']['n_rows']
-        self.sel_col = self.test_conf['test_globals']['columns'] # Array of the selected columns
-        self.ncol = len(self.test_conf['test_globals']['columns'])   # length of the selectred columns
+        raw_columns = self.test_conf['test_globals']['columns']
+        if not raw_columns:
+            raise ValueError("test_globals.columns must specify at least one column")
+        self.sel_col = [int(c) for c in raw_columns] # Array of the selected columns
+        if len(set(self.sel_col)) != len(self.sel_col):
+            raise ValueError("test_globals.columns contains duplicate column entries: {}".format(self.sel_col))
+        for chan_num in self.sel_col:
+            col_key = 'col' + str(chan_num)
+            if col_key not in self.sys_conf['col_map']:
+                raise KeyError("Selected column {} ('{}') not found in system_config col_map".format(chan_num, col_key))
+        self.ncol = len(self.sel_col)   # length of the selected columns
         
-        self.data = [ssa_data_class.SSA_Data_Class()]
-        for i in range(self.ncol - 1):
-            self.data.append(ssa_data_class.SSA_Data_Class())
+        self.data = [ssa_data_class.SSA_Data_Class() for _ in range(self.ncol)]
         
         today = time.localtime()
         self.date = '{0:04d}_'.format(today.tm_year) + \
@@ -59,7 +66,7 @@ class SSA:
 
         self.serialport = named_serial.Serial(port='rack', shared=True)
         self.tower = towerchannel.TowerChannel(cardaddr=0, column=0, serialport="tower")
-        self.daq = daq.Daq() # Defaults are fine, will reassign later
+        self.daq = daq.Daq(columns=self.sel_col) # Defaults are fine, will reassign later
         
 
     #connects to the tower and sets the dac voltage bias for each channel  
@@ -69,7 +76,9 @@ class SSA:
         '''
         # reach in and assign the proper channel to the class
         tower_map = self.sys_conf['col_map']['col'+str(channel)]['SA_Bias']
-        tower_card_ref = self.sys_conf['tower'][tower_map['tower_card']]
+        tower_card_ref = load_conf_yaml.resolve_card_config(
+            self.sys_conf['tower'], tower_map['tower_card'], section_name='tower'
+        )
         self.tower.bluebox.address = tower_card_ref['addr']
         self.tower.bluebox.channel = tower_map['tower_col_n']
         if(self.verbosity > 2):
@@ -207,21 +216,53 @@ class SSA:
             print("\t{:9d} | ".format(col.dac_ic_max), end="", flush=True)
             print("\t{:9d} |".format(col.dac_ic_min), flush=True)
 
+    def _get_column_info(self, key, idx, chan_num, default=''):
+        '''Resolve per-column metadata from test_conf['info'] for arbitrary column subsets.
+
+        Supports:
+        - A mapping keyed by column index (e.g. 5, '5', or 'col5')
+        - A full-slot list indexed by physical column number (when len(values) > max(sel_col))
+        - A compact subset list matching test_globals.columns order (when len(values) == ncol)
+        - A scalar string value shared across selected columns
+        '''
+        info = self.test_conf.get('info', {})
+        if key not in info:
+            return default
+        values = info[key]
+        if isinstance(values, dict):
+            for lookup in (chan_num, str(chan_num), 'col' + str(chan_num)):
+                if lookup in values:
+                    return values[lookup]
+            raise KeyError(
+                "info.{} mapping is missing entry for column {}".format(key, chan_num)
+            )
+        if isinstance(values, (list, tuple)):
+            if len(values) > max(self.sel_col):
+                return values[chan_num]
+            if len(values) == self.ncol:
+                return values[idx]
+            raise IndexError(
+                "info.{} length ({}) does not match selected column {} or subset size {}".format(
+                    key, len(values), chan_num, self.ncol
+                )
+            )
+        return values
+
     def bookkeeping(self):
         '''This will copy values from the config files to the SSA data structures. These values will be used to either 
         identify the devices, convert units to base units (uA and mV) and so forth.
         '''
         for idx in range(self.ncol):
-            chan_num = int(self.test_conf['test_globals']['columns'][idx])
+            chan_num = self.sel_col[idx]
             self.data[idx].qa_name = self.test_conf['info']['user']
-            self.data[idx].chip_id = self.test_conf['info']['chip_ids'][idx]
+            self.data[idx].chip_id = self._get_column_info('chip_ids', idx, chan_num)
             self.data[idx].system_name = self.test_conf['info']['system']
-            self.data[idx].chip_flavor = self.test_conf['info']['chip_flavor'][idx]
-            self.data[idx].SSA_type = self.test_conf['info']['SSA_type'][idx]
+            self.data[idx].chip_flavor = self._get_column_info('chip_flavor', idx, chan_num)
+            self.data[idx].SSA_type = self._get_column_info('SSA_type', idx, chan_num)
             self.data[idx].timestamp = self.date
-            self.data[idx].file_name = self.test_conf['info']['chip_ids'][idx] + '_' + \
-                self.date + '_chan{0:02}'.format(self.test_conf['test_globals']['columns'][idx])
-            self.data[idx].sys.channel_num = self.test_conf['test_globals']['columns'][idx]
+            self.data[idx].file_name = self.data[idx].chip_id + '_' + \
+                self.date + '_chan{0:02}'.format(chan_num)
+            self.data[idx].sys.channel_num = chan_num
             self.data[idx].test_conf_path = self._test_config_path
             self.data[idx].system_conf_path = self._system_config_path
             # Make temp vars to hold info about the card mapping
@@ -229,31 +270,43 @@ class SSA:
             input_card = self.sys_conf['col_map']['col' + str(chan_num)]['SA_Input']
             feedback_card = self.sys_conf['col_map']['col' + str(chan_num)]['SA_FB']
             crate_info = self.sys_conf['col_map']['col' + str(chan_num)]['DAQ']
+            sa_bias_ref = load_conf_yaml.resolve_card_config(
+                self.sys_conf['tower'], sa_bias_card['tower_card'], section_name='tower'
+            )
+            feedback_ref = load_conf_yaml.resolve_card_config(
+                self.sys_conf['tower'], feedback_card['tower_card'], section_name='tower'
+            )
+            input_ref = load_conf_yaml.resolve_card_config(
+                self.sys_conf['tower'], input_card['tower_card'], section_name='tower'
+            )
+            crate_ref = load_conf_yaml.resolve_card_config(
+                self.sys_conf['crate'], crate_info['card'], section_name='crate'
+            )
             # Now that we have the map, let us copy things into the data class
             #   Pre-Amp with SA Bias DACs
-            self.data[idx].sys.amp_bias_r = self.sys_conf['tower'][sa_bias_card['tower_card']]['bias_R'][int(sa_bias_card['tower_col_n'])]
-            self.data[idx].sys.amp_gain = self.sys_conf['tower'][sa_bias_card['tower_card']]['gain_effective'][int(sa_bias_card['tower_col_n'])]
-            self.data[idx].sys.amp_dac_vref = self.sys_conf['tower'][sa_bias_card['tower_card']]['dac_ref_v']
-            self.data[idx].sys.amp_dac_nbits = self.sys_conf['tower'][sa_bias_card['tower_card']]['dac_nbits']
-            self.data[idx].sys.amp_dac_gain = self.sys_conf['tower'][sa_bias_card['tower_card']]['dac_gain']
+            self.data[idx].sys.amp_bias_r = sa_bias_ref['bias_R'][int(sa_bias_card['tower_col_n'])]
+            self.data[idx].sys.amp_gain = sa_bias_ref['gain_effective'][int(sa_bias_card['tower_col_n'])]
+            self.data[idx].sys.amp_dac_vref = sa_bias_ref['dac_ref_v']
+            self.data[idx].sys.amp_dac_nbits = sa_bias_ref['dac_nbits']
+            self.data[idx].sys.amp_dac_gain = sa_bias_ref['dac_gain']
             #   Feedback Tower Bias Card though the DACs are not user here
-            self.data[idx].sys.fb_bias_r = self.sys_conf['tower'][feedback_card['tower_card']]['bias_R'][int(feedback_card['tower_col_n'])]
-            self.data[idx].sys.fb_dac_vref = self.sys_conf['tower'][feedback_card['tower_card']]['dac_ref_v']
-            self.data[idx].sys.fb_dac_nbits = self.sys_conf['tower'][feedback_card['tower_card']]['dac_nbits']
-            self.data[idx].sys.fb_dac_nbits = self.sys_conf['tower'][feedback_card['tower_card']]['dac_gain']
-             #   Feedback Tower Bias Card though the DACs are not user here
-            self.data[idx].sys.in_bias_r = self.sys_conf['tower'][input_card['tower_card']]['bias_R'][int(input_card['tower_col_n'])]
-            self.data[idx].sys.in_dac_vref = self.sys_conf['tower'][input_card['tower_card']]['dac_ref_v']
-            self.data[idx].sys.in_dac_nbits = self.sys_conf['tower'][input_card['tower_card']]['dac_nbits']
-            self.data[idx].sys.in_dac_nbits = self.sys_conf['tower'][input_card['tower_card']]['dac_gain']    
+            self.data[idx].sys.fb_bias_r = feedback_ref['bias_R'][int(feedback_card['tower_col_n'])]
+            self.data[idx].sys.fb_dac_vref = feedback_ref['dac_ref_v']
+            self.data[idx].sys.fb_dac_nbits = feedback_ref['dac_nbits']
+            self.data[idx].sys.fb_dac_gain = feedback_ref['dac_gain']
+            #   Input Tower Bias Card though the DACs are not user here
+            self.data[idx].sys.in_bias_r = input_ref['bias_R'][int(input_card['tower_col_n'])]
+            self.data[idx].sys.in_dac_vref = input_ref['dac_ref_v']
+            self.data[idx].sys.in_dac_nbits = input_ref['dac_nbits']
+            self.data[idx].sys.in_dac_gain = input_ref['dac_gain']
             #   Crate DAQ Channel ADC
-            self.data[idx].sys.daq_adc_nbits = self.sys_conf['crate'][crate_info['card']]['adc_n_bits']
-            self.data[idx].sys.daq_adc_vrange = self.sys_conf['crate'][crate_info['card']]['adc_vin_range']
-            self.data[idx].sys.daq_adc_gain = self.sys_conf['crate'][crate_info['card']]['input_gain']
+            self.data[idx].sys.daq_adc_nbits = crate_ref['adc_n_bits']
+            self.data[idx].sys.daq_adc_vrange = crate_ref['adc_vin_range']
+            self.data[idx].sys.daq_adc_gain = crate_ref['input_gain']
             #   Crate DAQ Channel DAC
-            self.data[idx].sys.daq_dac_nbits = self.sys_conf['crate'][crate_info['card']]['dac_n_bits']
-            self.data[idx].sys.in_dac_vref = self.sys_conf['crate'][crate_info['card']]['dac_vout_range']
-            self.data[idx].sys.daq_dac_gain = self.sys_conf['crate'][crate_info['card']]['dac_gain']
+            self.data[idx].sys.daq_dac_nbits = crate_ref['dac_n_bits']
+            self.data[idx].sys.in_dac_vref = crate_ref['dac_vout_range']
+            self.data[idx].sys.daq_dac_gain = crate_ref['dac_gain']
 
     # send triangle down fb to get baselines, sweep bias, pick off icmin, icmax and vmod
     def phase0_0(self):
