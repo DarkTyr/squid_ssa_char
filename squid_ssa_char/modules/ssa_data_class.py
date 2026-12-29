@@ -31,7 +31,7 @@ class System:
         # SSA IN Bias Card Specs
         self.in_dac_nbits = 0
         self.in_dac_vref = 0
-        self.fb_dac_gain = 1
+        self.in_dac_gain = 1
         self.in_bias_r = 0
         ## DAQ Information
         # ADC Input Informations

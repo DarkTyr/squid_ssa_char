@@ -124,7 +124,7 @@ crate:
     dac_n_bits: 14
     dac_gain: 1.0
   card4:
-    name: "DFBx2 0"
+    name: "DFBx2 3"
     type: "DFBx2"
     slot: 5
     fpga_addr: 8
@@ -143,7 +143,7 @@ col_map:
   col0:  # supported Columns 0 thru 7
     name: "col0"
     SA_Bias:
-      tower_card: card0 # use card number card0..cardn
+      tower_card: card0 # Can use either the default card number card0..cardn or the name
       tower_col_n: 0
     SA_FB:
       tower_card: card1 # nist_diff_bc
